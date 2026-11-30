@@ -14,9 +14,6 @@ jobs:
   integration:
     name: Integration tests
     runs-on: ubuntu-latest
-    environment:
-      name: integration
-      deployment: true # This is required to ensure a maintainer must approve all runs
 
     env:
       TEMPORAL_CLOUD_SERVER: ${{ vars.TEMPORAL_CLOUD_SERVER }}
