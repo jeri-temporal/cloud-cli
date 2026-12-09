@@ -189,7 +189,7 @@ type ExportFilterOptions struct {
 
 func (v *ExportFilterOptions) BuildFlags(f *pflag.FlagSet) {
 	v.FlagSet = f
-	f.BoolVar(&v.DisableStandaloneActivityExport, "disable-standalone-activity-export", false, "Disable export of standalone activity events. Workflow history export is unaffected. On update, omitting this flag keeps the current setting. Use --disable-standalone-activity-export=false to re-enable standalone activity export.")
+	f.BoolVar(&v.DisableStandaloneActivityExport, "disable-standalone-activity-export", false, "Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export.")
 }
 
 type ExportS3Options struct {
@@ -1609,9 +1609,9 @@ func NewCloudCustomRoleApplyCommand(cctx *CommandContext, parent *CloudCustomRol
 	s.Command.Use = "apply [flags]"
 	s.Command.Short = "[Experimental] Create or update a custom role from a specification"
 	if hasHighlighting {
-		s.Command.Long = "Apply a custom role configuration to Temporal Cloud. Creates a new role\nif no role with the given name exists, or updates the existing one to\nmatch the specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample:\n\n\x1b[1mtemporal cloud custom-role apply --spec @custom-role.json\x1b[0m"
+		s.Command.Long = "Apply a custom role configuration to Temporal Cloud. Creates a new role\nif no role with the given name exists, or updates the existing one to\nmatch the specification. If the spec sets \"projectId\", the name is\nmatched against roles in that project; otherwise against\naccount-scoped roles.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample:\n\n\x1b[1mtemporal cloud custom-role apply --spec @custom-role.json\x1b[0m"
 	} else {
-		s.Command.Long = "Apply a custom role configuration to Temporal Cloud. Creates a new role\nif no role with the given name exists, or updates the existing one to\nmatch the specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample:\n\n```\ntemporal cloud custom-role apply --spec @custom-role.json\n```"
+		s.Command.Long = "Apply a custom role configuration to Temporal Cloud. Creates a new role\nif no role with the given name exists, or updates the existing one to\nmatch the specification. If the spec sets \"projectId\", the name is\nmatched against roles in that project; otherwise against\naccount-scoped roles.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample:\n\n```\ntemporal cloud custom-role apply --spec @custom-role.json\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.Spec, "spec", "", "Custom role specification in JSON format. Provide inline JSON directly, or use '@path/to/file.json' to load from a file. Required.")
@@ -1633,7 +1633,8 @@ type CloudCustomRoleCreateCommand struct {
 	Command cobra.Command
 	ClientOptions
 	AsyncOperationOptions
-	Spec string
+	Spec      string
+	ProjectId string
 }
 
 func NewCloudCustomRoleCreateCommand(cctx *CommandContext, parent *CloudCustomRoleCommand) *CloudCustomRoleCreateCommand {
@@ -1643,13 +1644,14 @@ func NewCloudCustomRoleCreateCommand(cctx *CommandContext, parent *CloudCustomRo
 	s.Command.Use = "create [flags]"
 	s.Command.Short = "[Experimental] Create a Temporal Cloud custom role"
 	if hasHighlighting {
-		s.Command.Long = "Create a new Temporal Cloud custom role from a JSON specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample with inline JSON:\n\n\x1b[1mtemporal cloud custom-role create --spec '{\"name\":\"reader\",\"description\":\"...\",\"permissions\":[...]}'\x1b[0m\n\nExample with file path:\n\n\x1b[1mtemporal cloud custom-role create --spec @custom-role.json\x1b[0m"
+		s.Command.Long = "Create a new Temporal Cloud custom role from a JSON specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample with inline JSON:\n\n\x1b[1mtemporal cloud custom-role create --spec '{\"name\":\"reader\",\"description\":\"...\",\"permissions\":[...]}'\x1b[0m\n\nExample with file path:\n\n\x1b[1mtemporal cloud custom-role create --spec @custom-role.json\x1b[0m\n\nExample scoped to a project:\n\n\x1b[1mtemporal cloud custom-role create --spec @custom-role.json --project-id my-project-id\x1b[0m"
 	} else {
-		s.Command.Long = "Create a new Temporal Cloud custom role from a JSON specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample with inline JSON:\n\n```\ntemporal cloud custom-role create --spec '{\"name\":\"reader\",\"description\":\"...\",\"permissions\":[...]}'\n```\n\nExample with file path:\n\n```\ntemporal cloud custom-role create --spec @custom-role.json\n```"
+		s.Command.Long = "Create a new Temporal Cloud custom role from a JSON specification.\n\nThe specification can be provided as inline JSON or loaded from a file\nby prefixing the path with '@'.\n\nExample with inline JSON:\n\n```\ntemporal cloud custom-role create --spec '{\"name\":\"reader\",\"description\":\"...\",\"permissions\":[...]}'\n```\n\nExample with file path:\n\n```\ntemporal cloud custom-role create --spec @custom-role.json\n```\n\nExample scoped to a project:\n\n```\ntemporal cloud custom-role create --spec @custom-role.json --project-id my-project-id\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.Spec, "spec", "", "Custom role specification in JSON format. Provide inline JSON directly, or use '@path/to/file.json' to load from a file. Required.")
 	_ = cobra.MarkFlagRequired(s.Command.Flags(), "spec")
+	s.Command.Flags().StringVar(&s.ProjectId, "project-id", "", "Scope the custom role to this project. Equivalent to setting \"projectId\" in the spec. The project cannot be changed after the role is created.")
 	s.ClientOptions.BuildFlags(s.Command.Flags())
 	s.AsyncOperationOptions.BuildFlags(s.Command.Flags())
 	s.Command.Run = func(c *cobra.Command, args []string) {
@@ -1763,6 +1765,7 @@ type CloudCustomRoleListCommand struct {
 	ClientOptions
 	PageSize  int
 	PageToken string
+	ProjectId string
 }
 
 func NewCloudCustomRoleListCommand(cctx *CommandContext, parent *CloudCustomRoleCommand) *CloudCustomRoleListCommand {
@@ -1779,6 +1782,7 @@ func NewCloudCustomRoleListCommand(cctx *CommandContext, parent *CloudCustomRole
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().IntVar(&s.PageSize, "page-size", 0, "Number of custom roles to return per page. Use for paginated results.")
 	s.Command.Flags().StringVar(&s.PageToken, "page-token", "", "Token for retrieving the next page of results in a paginated list.")
+	s.Command.Flags().StringVar(&s.ProjectId, "project-id", "", "List only the custom roles scoped to this project. If omitted, only account-scoped custom roles are listed.")
 	s.ClientOptions.BuildFlags(s.Command.Flags())
 	s.Command.Run = func(c *cobra.Command, args []string) {
 		if err := s.run(cctx, args); err != nil {
@@ -1805,9 +1809,9 @@ func NewCloudCustomRoleUpdateCommand(cctx *CommandContext, parent *CloudCustomRo
 	s.Command.Use = "update [flags]"
 	s.Command.Short = "[Experimental] Update an existing Temporal Cloud custom role"
 	if hasHighlighting {
-		s.Command.Long = "Update an existing Temporal Cloud custom role from a JSON specification.\nReplaces the role's spec with the provided one.\n\nExample:\n\n\x1b[1mtemporal cloud custom-role update --role-id my-role-id --spec @custom-role.json\x1b[0m"
+		s.Command.Long = "Update an existing Temporal Cloud custom role from a JSON specification.\nReplaces the role's spec with the provided one. A role's project\ncannot be changed, so the spec of a project-scoped role must set\n\"projectId\" to that project.\n\nExample:\n\n\x1b[1mtemporal cloud custom-role update --role-id my-role-id --spec @custom-role.json\x1b[0m"
 	} else {
-		s.Command.Long = "Update an existing Temporal Cloud custom role from a JSON specification.\nReplaces the role's spec with the provided one.\n\nExample:\n\n```\ntemporal cloud custom-role update --role-id my-role-id --spec @custom-role.json\n```"
+		s.Command.Long = "Update an existing Temporal Cloud custom role from a JSON specification.\nReplaces the role's spec with the provided one. A role's project\ncannot be changed, so the spec of a project-scoped role must set\n\"projectId\" to that project.\n\nExample:\n\n```\ntemporal cloud custom-role update --role-id my-role-id --spec @custom-role.json\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.Spec, "spec", "", "Custom role specification in JSON format. Provide inline JSON directly, or use '@path/to/file.json' to load from a file. Required.")
@@ -2975,8 +2979,8 @@ func NewCloudNamespaceExportCommand(cctx *CommandContext, parent *CloudNamespace
 	var s CloudNamespaceExportCommand
 	s.Parent = parent
 	s.Command.Use = "export"
-	s.Command.Short = "Manage workflow history export sinks for namespaces"
-	s.Command.Long = "Commands for managing workflow history export sinks for Temporal Cloud namespaces.\n\nExport sinks define destinations (S3, GCS, or Azure Blob) to which workflow history is exported."
+	s.Command.Short = "Manage execution export sinks for namespaces"
+	s.Command.Long = "Commands for managing execution export sinks for Temporal Cloud namespaces.\n\nAn export sink specifies where Temporal Cloud sends exported data.\nSupported destinations are S3, GCS, and Azure Blob Storage."
 	s.Command.Args = cobra.NoArgs
 	s.Command.AddCommand(&NewCloudNamespaceExportAzureBlobCommand(cctx, &s).Command)
 	s.Command.AddCommand(&NewCloudNamespaceExportDeleteCommand(cctx, &s).Command)
@@ -2998,8 +3002,8 @@ func NewCloudNamespaceExportAzureBlobCommand(cctx *CommandContext, parent *Cloud
 	var s CloudNamespaceExportAzureBlobCommand
 	s.Parent = parent
 	s.Command.Use = "azure-blob"
-	s.Command.Short = "Manage Azure Blob workflow history export sinks"
-	s.Command.Long = "Commands for managing Azure Blob workflow history export sinks for Temporal Cloud namespaces."
+	s.Command.Short = "Manage Azure Blob execution export sinks"
+	s.Command.Long = "Commands for managing Azure Blob execution export sinks for Temporal Cloud namespaces."
 	s.Command.Args = cobra.NoArgs
 	s.Command.AddCommand(&NewCloudNamespaceExportAzureBlobCreateCommand(cctx, &s).Command)
 	s.Command.AddCommand(&NewCloudNamespaceExportAzureBlobUpdateCommand(cctx, &s).Command)
@@ -3024,11 +3028,11 @@ func NewCloudNamespaceExportAzureBlobCreateCommand(cctx *CommandContext, parent 
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "create [flags]"
-	s.Command.Short = "Create an Azure Blob workflow history export sink"
+	s.Command.Short = "Create an Azure Blob execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Create a new Azure Blob workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export azure-blob create --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\x1b[0m"
+		s.Command.Long = "Create a new Azure Blob execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export azure-blob create --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\x1b[0m"
 	} else {
-		s.Command.Long = "Create a new Azure Blob workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export azure-blob create --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\n```"
+		s.Command.Long = "Create a new Azure Blob execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export azure-blob create --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3067,11 +3071,11 @@ func NewCloudNamespaceExportAzureBlobUpdateCommand(cctx *CommandContext, parent 
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "update [flags]"
-	s.Command.Short = "Update an Azure Blob workflow history export sink"
+	s.Command.Short = "Update an Azure Blob execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Update the configuration of an existing Azure Blob workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate storage account only):\n\n\x1b[1mtemporal cloud namespace export azure-blob update --namespace my-namespace.my-account --sink-name my-sink \\\n  --storage-account my-new-storage-account\x1b[0m"
+		s.Command.Long = "Update the configuration of an existing Azure Blob execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate storage account only):\n\n\x1b[1mtemporal cloud namespace export azure-blob update --namespace my-namespace.my-account --sink-name my-sink \\\n  --storage-account my-new-storage-account\x1b[0m"
 	} else {
-		s.Command.Long = "Update the configuration of an existing Azure Blob workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate storage account only):\n\n```\ntemporal cloud namespace export azure-blob update --namespace my-namespace.my-account --sink-name my-sink \\\n  --storage-account my-new-storage-account\n```"
+		s.Command.Long = "Update the configuration of an existing Azure Blob execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate storage account only):\n\n```\ntemporal cloud namespace export azure-blob update --namespace my-namespace.my-account --sink-name my-sink \\\n  --storage-account my-new-storage-account\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.TenantId, "tenant-id", "", "The Azure tenant ID where the storage account exists and where Temporal's app registration is consented/granted access. If omitted, the current value is kept.")
@@ -3109,11 +3113,11 @@ func NewCloudNamespaceExportAzureBlobValidateCommand(cctx *CommandContext, paren
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "validate [flags]"
-	s.Command.Short = "Validate an Azure Blob workflow history export sink configuration"
+	s.Command.Short = "Validate an Azure Blob execution export sink configuration"
 	if hasHighlighting {
-		s.Command.Long = "Validate an Azure Blob workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export azure-blob validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\x1b[0m"
+		s.Command.Long = "Validate an Azure Blob execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export azure-blob validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\x1b[0m"
 	} else {
-		s.Command.Long = "Validate an Azure Blob workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export azure-blob validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\n```"
+		s.Command.Long = "Validate an Azure Blob execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export azure-blob validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --tenant-id 11111111-1111-1111-1111-111111111111 \\\n  --subscription-id 22222222-2222-2222-2222-222222222222 \\\n  --resource-group my-resource-group --storage-account my-storage-account \\\n  --container-name my-container --region eastus\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3145,11 +3149,11 @@ func NewCloudNamespaceExportDeleteCommand(cctx *CommandContext, parent *CloudNam
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "delete [flags]"
-	s.Command.Short = "Delete a workflow history export sink"
+	s.Command.Short = "Delete an execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Delete a workflow history export sink from a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export delete --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
+		s.Command.Long = "Delete an execution export sink from a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export delete --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
 	} else {
-		s.Command.Long = "Delete a workflow history export sink from a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export delete --namespace my-namespace.my-account --sink-name my-sink\n```"
+		s.Command.Long = "Delete an execution export sink from a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export delete --namespace my-namespace.my-account --sink-name my-sink\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3180,11 +3184,11 @@ func NewCloudNamespaceExportDisableCommand(cctx *CommandContext, parent *CloudNa
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "disable [flags]"
-	s.Command.Short = "Disable a workflow history export sink"
+	s.Command.Short = "Disable an execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Disable a workflow history export sink for a Temporal Cloud namespace.\nThe sink configuration is preserved and can be re-enabled later.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export disable --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
+		s.Command.Long = "Disable an execution export sink for a Temporal Cloud namespace.\nThe sink configuration is preserved and can be re-enabled later.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export disable --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
 	} else {
-		s.Command.Long = "Disable a workflow history export sink for a Temporal Cloud namespace.\nThe sink configuration is preserved and can be re-enabled later.\n\nExample:\n\n```\ntemporal cloud namespace export disable --namespace my-namespace.my-account --sink-name my-sink\n```"
+		s.Command.Long = "Disable an execution export sink for a Temporal Cloud namespace.\nThe sink configuration is preserved and can be re-enabled later.\n\nExample:\n\n```\ntemporal cloud namespace export disable --namespace my-namespace.my-account --sink-name my-sink\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3215,11 +3219,11 @@ func NewCloudNamespaceExportEnableCommand(cctx *CommandContext, parent *CloudNam
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "enable [flags]"
-	s.Command.Short = "Enable a workflow history export sink"
+	s.Command.Short = "Enable an execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Enable a previously disabled workflow history export sink for a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export enable --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
+		s.Command.Long = "Enable a previously disabled execution export sink for a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export enable --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
 	} else {
-		s.Command.Long = "Enable a previously disabled workflow history export sink for a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export enable --namespace my-namespace.my-account --sink-name my-sink\n```"
+		s.Command.Long = "Enable a previously disabled execution export sink for a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export enable --namespace my-namespace.my-account --sink-name my-sink\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3244,8 +3248,8 @@ func NewCloudNamespaceExportGcsCommand(cctx *CommandContext, parent *CloudNamesp
 	var s CloudNamespaceExportGcsCommand
 	s.Parent = parent
 	s.Command.Use = "gcs"
-	s.Command.Short = "Manage GCS workflow history export sinks"
-	s.Command.Long = "Commands for managing GCS workflow history export sinks for Temporal Cloud namespaces."
+	s.Command.Short = "Manage GCS execution export sinks"
+	s.Command.Long = "Commands for managing GCS execution export sinks for Temporal Cloud namespaces."
 	s.Command.Args = cobra.NoArgs
 	s.Command.AddCommand(&NewCloudNamespaceExportGcsCreateCommand(cctx, &s).Command)
 	s.Command.AddCommand(&NewCloudNamespaceExportGcsUpdateCommand(cctx, &s).Command)
@@ -3270,11 +3274,11 @@ func NewCloudNamespaceExportGcsCreateCommand(cctx *CommandContext, parent *Cloud
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "create [flags]"
-	s.Command.Short = "Create a GCS workflow history export sink"
+	s.Command.Short = "Create a GCS execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Create a new GCS workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export gcs create --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\x1b[0m"
+		s.Command.Long = "Create a new GCS execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export gcs create --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\x1b[0m"
 	} else {
-		s.Command.Long = "Create a new GCS workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export gcs create --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\n```"
+		s.Command.Long = "Create a new GCS execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export gcs create --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3310,11 +3314,11 @@ func NewCloudNamespaceExportGcsUpdateCommand(cctx *CommandContext, parent *Cloud
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "update [flags]"
-	s.Command.Short = "Update a GCS workflow history export sink"
+	s.Command.Short = "Update a GCS execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Update the configuration of an existing GCS workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate service account only):\n\n\x1b[1mtemporal cloud namespace export gcs update --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-new-service-account@my-project.iam.gserviceaccount.com\x1b[0m"
+		s.Command.Long = "Update the configuration of an existing GCS execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate service account only):\n\n\x1b[1mtemporal cloud namespace export gcs update --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-new-service-account@my-project.iam.gserviceaccount.com\x1b[0m"
 	} else {
-		s.Command.Long = "Update the configuration of an existing GCS workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate service account only):\n\n```\ntemporal cloud namespace export gcs update --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-new-service-account@my-project.iam.gserviceaccount.com\n```"
+		s.Command.Long = "Update the configuration of an existing GCS execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate service account only):\n\n```\ntemporal cloud namespace export gcs update --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-new-service-account@my-project.iam.gserviceaccount.com\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.ServiceAccountEmail, "service-account-email", "", "The email of the customer service account that Temporal Cloud impersonates for writing to GCS (e.g. my-sa@my-project.iam.gserviceaccount.com). The service account ID and GCP project ID are parsed from this email. If omitted, the current value is kept.")
@@ -3349,11 +3353,11 @@ func NewCloudNamespaceExportGcsValidateCommand(cctx *CommandContext, parent *Clo
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "validate [flags]"
-	s.Command.Short = "Validate a GCS workflow history export sink configuration"
+	s.Command.Short = "Validate a GCS execution export sink configuration"
 	if hasHighlighting {
-		s.Command.Long = "Validate a GCS workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export gcs validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\x1b[0m"
+		s.Command.Long = "Validate a GCS execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export gcs validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\x1b[0m"
 	} else {
-		s.Command.Long = "Validate a GCS workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export gcs validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\n```"
+		s.Command.Long = "Validate a GCS execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export gcs validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --service-account-email my-service-account@my-project.iam.gserviceaccount.com \\\n  --bucket-name my-bucket --region us-central1\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3383,11 +3387,11 @@ func NewCloudNamespaceExportGetCommand(cctx *CommandContext, parent *CloudNamesp
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "get [flags]"
-	s.Command.Short = "Get a workflow history export sink"
+	s.Command.Short = "Get an execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Retrieve the configuration and status of a workflow history export sink for a\nTemporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export get --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
+		s.Command.Long = "Retrieve the configuration and status of an execution export sink for a\nTemporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export get --namespace my-namespace.my-account --sink-name my-sink\x1b[0m"
 	} else {
-		s.Command.Long = "Retrieve the configuration and status of a workflow history export sink for a\nTemporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export get --namespace my-namespace.my-account --sink-name my-sink\n```"
+		s.Command.Long = "Retrieve the configuration and status of an execution export sink for a\nTemporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export get --namespace my-namespace.my-account --sink-name my-sink\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3413,11 +3417,11 @@ func NewCloudNamespaceExportListCommand(cctx *CommandContext, parent *CloudNames
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "list [flags]"
-	s.Command.Short = "List workflow history export sinks for a namespace"
+	s.Command.Short = "List execution export sinks for a namespace"
 	if hasHighlighting {
-		s.Command.Long = "List all workflow history export sinks configured for a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export list --namespace my-namespace.my-account\x1b[0m"
+		s.Command.Long = "List all execution export sinks configured for a Temporal Cloud namespace.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export list --namespace my-namespace.my-account\x1b[0m"
 	} else {
-		s.Command.Long = "List all workflow history export sinks configured for a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export list --namespace my-namespace.my-account\n```"
+		s.Command.Long = "List all execution export sinks configured for a Temporal Cloud namespace.\n\nExample:\n\n```\ntemporal cloud namespace export list --namespace my-namespace.my-account\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3439,8 +3443,8 @@ func NewCloudNamespaceExportS3Command(cctx *CommandContext, parent *CloudNamespa
 	var s CloudNamespaceExportS3Command
 	s.Parent = parent
 	s.Command.Use = "s3"
-	s.Command.Short = "Manage S3 workflow history export sinks"
-	s.Command.Long = "Commands for managing S3 workflow history export sinks for Temporal Cloud namespaces."
+	s.Command.Short = "Manage S3 execution export sinks"
+	s.Command.Long = "Commands for managing S3 execution export sinks for Temporal Cloud namespaces."
 	s.Command.Args = cobra.NoArgs
 	s.Command.AddCommand(&NewCloudNamespaceExportS3CreateCommand(cctx, &s).Command)
 	s.Command.AddCommand(&NewCloudNamespaceExportS3UpdateCommand(cctx, &s).Command)
@@ -3465,11 +3469,11 @@ func NewCloudNamespaceExportS3CreateCommand(cctx *CommandContext, parent *CloudN
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "create [flags]"
-	s.Command.Short = "Create an S3 workflow history export sink"
+	s.Command.Short = "Create an S3 execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Create a new S3 workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export s3 create --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\x1b[0m"
+		s.Command.Long = "Create a new S3 execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export s3 create --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\x1b[0m"
 	} else {
-		s.Command.Long = "Create a new S3 workflow history export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export s3 create --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\n```"
+		s.Command.Long = "Create a new S3 execution export sink for a Temporal Cloud namespace.\nThe sink is created in the enabled state.\n\nExample:\n\n```\ntemporal cloud namespace export s3 create --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -3506,11 +3510,11 @@ func NewCloudNamespaceExportS3UpdateCommand(cctx *CommandContext, parent *CloudN
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "update [flags]"
-	s.Command.Short = "Update an S3 workflow history export sink"
+	s.Command.Short = "Update an S3 execution export sink"
 	if hasHighlighting {
-		s.Command.Long = "Update the configuration of an existing S3 workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate IAM role only):\n\n\x1b[1mtemporal cloud namespace export s3 update --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-new-role\x1b[0m"
+		s.Command.Long = "Update the configuration of an existing S3 execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate IAM role only):\n\n\x1b[1mtemporal cloud namespace export s3 update --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-new-role\x1b[0m"
 	} else {
-		s.Command.Long = "Update the configuration of an existing S3 workflow history export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate IAM role only):\n\n```\ntemporal cloud namespace export s3 update --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-new-role\n```"
+		s.Command.Long = "Update the configuration of an existing S3 execution export sink.\nOnly the flags you provide are changed; omitted flags keep their current\nvalues. The enabled/disabled state and region are also preserved.\n\nExample (rotate IAM role only):\n\n```\ntemporal cloud namespace export s3 update --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-new-role\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.RoleArn, "role-arn", "", "The IAM role ARN that Temporal Cloud assumes for writing to S3 (e.g. arn:aws:iam::123456789012:role/my-role). The role name and AWS account ID are parsed from this ARN. If omitted, the current value is kept.")
@@ -3546,11 +3550,11 @@ func NewCloudNamespaceExportS3ValidateCommand(cctx *CommandContext, parent *Clou
 	s.Parent = parent
 	s.Command.DisableFlagsInUseLine = true
 	s.Command.Use = "validate [flags]"
-	s.Command.Short = "Validate an S3 workflow history export sink configuration"
+	s.Command.Short = "Validate an S3 execution export sink configuration"
 	if hasHighlighting {
-		s.Command.Long = "Validate an S3 workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export s3 validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\x1b[0m"
+		s.Command.Long = "Validate an S3 execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n\x1b[1mtemporal cloud namespace export s3 validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\x1b[0m"
 	} else {
-		s.Command.Long = "Validate an S3 workflow history export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export s3 validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\n```"
+		s.Command.Long = "Validate an S3 execution export sink configuration without creating or updating it.\nA successful response means the configuration is valid.\n\nExample:\n\n```\ntemporal cloud namespace export s3 validate --namespace my-namespace.my-account --sink-name my-sink \\\n  --role-arn arn:aws:iam::123456789012:role/my-role --bucket-name my-bucket \\\n  --region us-east-1\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.ClientOptions.BuildFlags(s.Command.Flags())
@@ -6189,6 +6193,7 @@ type CloudServiceAccountSetCustomRolesCommand struct {
 	ResourceVersionOptions
 	CustomRoleOptions
 	ServiceAccountId string
+	ProjectId        string
 }
 
 func NewCloudServiceAccountSetCustomRolesCommand(cctx *CommandContext, parent *CloudServiceAccountCommand) *CloudServiceAccountSetCustomRolesCommand {
@@ -6198,13 +6203,14 @@ func NewCloudServiceAccountSetCustomRolesCommand(cctx *CommandContext, parent *C
 	s.Command.Use = "set-custom-roles [flags]"
 	s.Command.Short = "[Experimental] Set custom role assignments for a service account"
 	if hasHighlighting {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud service account.\nReplaces the service account's current custom role list. Pass no\n--custom-role flags to remove all custom roles.\n\nNot valid for namespace-scoped service accounts.\n\nExample:\n\n\x1b[1mtemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --custom-role role-id-1 --custom-role role-id-2\x1b[0m"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud service\naccount, or with --project-id, the service account's custom roles in\nthat project. Replaces the current list in that scope. Pass no\n--custom-role flags to remove all custom roles in that scope.\n\nNot valid for namespace-scoped service accounts.\n\nExample:\n\n\x1b[1mtemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --project-id my-project-id --custom-role project-role-id\x1b[0m"
 	} else {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud service account.\nReplaces the service account's current custom role list. Pass no\n--custom-role flags to remove all custom roles.\n\nNot valid for namespace-scoped service accounts.\n\nExample:\n\n```\ntemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --custom-role role-id-1 --custom-role role-id-2\n```"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud service\naccount, or with --project-id, the service account's custom roles in\nthat project. Replaces the current list in that scope. Pass no\n--custom-role flags to remove all custom roles in that scope.\n\nNot valid for namespace-scoped service accounts.\n\nExample:\n\n```\ntemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud service-account set-custom-roles --service-account-id my-sa-id \\\n  --project-id my-project-id --custom-role project-role-id\n```"
 	}
 	s.Command.Args = cobra.NoArgs
 	s.Command.Flags().StringVar(&s.ServiceAccountId, "service-account-id", "", "The ID of the service account. Required.")
 	_ = cobra.MarkFlagRequired(s.Command.Flags(), "service-account-id")
+	s.Command.Flags().StringVar(&s.ProjectId, "project-id", "", "Set the custom roles in this project. If omitted, only the account-scoped custom roles are set.")
 	s.ClientOptions.BuildFlags(s.Command.Flags())
 	s.AsyncOperationOptions.BuildFlags(s.Command.Flags())
 	s.ResourceVersionOptions.BuildFlags(s.Command.Flags())
@@ -6623,6 +6629,7 @@ type CloudUserSetCustomRolesCommand struct {
 	ResourceVersionOptions
 	UserIdentificationOptions
 	CustomRoleOptions
+	ProjectId string
 }
 
 func NewCloudUserSetCustomRolesCommand(cctx *CommandContext, parent *CloudUserCommand) *CloudUserSetCustomRolesCommand {
@@ -6632,11 +6639,12 @@ func NewCloudUserSetCustomRolesCommand(cctx *CommandContext, parent *CloudUserCo
 	s.Command.Use = "set-custom-roles [flags]"
 	s.Command.Short = "[Experimental] Set custom role assignments for a user"
 	if hasHighlighting {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud user. Replaces the\nuser's current custom role list. Pass no --custom-role flags to remove\nall custom roles.\n\nSpecify the user with either --user-id or --user-email (not both).\n\nExample:\n\n\x1b[1mtemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --custom-role role-id-1 --custom-role role-id-2\x1b[0m"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud user,\nor with --project-id, the user's custom roles in that project. Replaces\nthe current list in that scope. Pass no --custom-role flags to remove\nall custom roles in that scope.\n\nSpecify the user with either --user-id or --user-email (not both).\n\nExample:\n\n\x1b[1mtemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --project-id my-project-id --custom-role project-role-id\x1b[0m"
 	} else {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud user. Replaces the\nuser's current custom role list. Pass no --custom-role flags to remove\nall custom roles.\n\nSpecify the user with either --user-id or --user-email (not both).\n\nExample:\n\n```\ntemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --custom-role role-id-1 --custom-role role-id-2\n```"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud user,\nor with --project-id, the user's custom roles in that project. Replaces\nthe current list in that scope. Pass no --custom-role flags to remove\nall custom roles in that scope.\n\nSpecify the user with either --user-id or --user-email (not both).\n\nExample:\n\n```\ntemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud user set-custom-roles --user-email alice@example.com \\\n  --project-id my-project-id --custom-role project-role-id\n```"
 	}
 	s.Command.Args = cobra.NoArgs
+	s.Command.Flags().StringVar(&s.ProjectId, "project-id", "", "Set the custom roles in this project. If omitted, only the account-scoped custom roles are set.")
 	s.ClientOptions.BuildFlags(s.Command.Flags())
 	s.AsyncOperationOptions.BuildFlags(s.Command.Flags())
 	s.ResourceVersionOptions.BuildFlags(s.Command.Flags())
@@ -7252,6 +7260,7 @@ type CloudUserGroupSetCustomRolesCommand struct {
 	AsyncOperationOptions
 	ResourceVersionOptions
 	CustomRoleOptions
+	ProjectId string
 }
 
 func NewCloudUserGroupSetCustomRolesCommand(cctx *CommandContext, parent *CloudUserGroupCommand) *CloudUserGroupSetCustomRolesCommand {
@@ -7261,11 +7270,12 @@ func NewCloudUserGroupSetCustomRolesCommand(cctx *CommandContext, parent *CloudU
 	s.Command.Use = "set-custom-roles [flags]"
 	s.Command.Short = "[Experimental] Set custom role assignments for a user group"
 	if hasHighlighting {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud user group. Replaces\nthe group's current custom role list. Pass no --custom-role flags to\nremove all custom roles.\n\nExample:\n\n\x1b[1mtemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --custom-role role-id-1 --custom-role role-id-2\x1b[0m"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud user\ngroup, or with --project-id, the group's custom roles in that project.\nReplaces the current list in that scope. Pass no --custom-role flags to\nremove all custom roles in that scope.\n\nExample:\n\n\x1b[1mtemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --project-id my-project-id --custom-role project-role-id\x1b[0m"
 	} else {
-		s.Command.Long = "Set the custom roles assigned to a Temporal Cloud user group. Replaces\nthe group's current custom role list. Pass no --custom-role flags to\nremove all custom roles.\n\nExample:\n\n```\ntemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --custom-role role-id-1 --custom-role role-id-2\n```"
+		s.Command.Long = "Set the account-scoped custom roles assigned to a Temporal Cloud user\ngroup, or with --project-id, the group's custom roles in that project.\nReplaces the current list in that scope. Pass no --custom-role flags to\nremove all custom roles in that scope.\n\nExample:\n\n```\ntemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --custom-role role-id-1 --custom-role role-id-2\ntemporal cloud user-group set-custom-roles --group-id my-group-id \\\n  --project-id my-project-id --custom-role project-role-id\n```"
 	}
 	s.Command.Args = cobra.NoArgs
+	s.Command.Flags().StringVar(&s.ProjectId, "project-id", "", "Set the custom roles in this project. If omitted, only the account-scoped custom roles are set.")
 	s.ClientOptions.BuildFlags(s.Command.Flags())
 	s.GroupIdOptions.BuildFlags(s.Command.Flags())
 	s.AsyncOperationOptions.BuildFlags(s.Command.Flags())
