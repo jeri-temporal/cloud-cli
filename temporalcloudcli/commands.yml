@@ -137,6 +137,83 @@ commands:
           Authentication domain for the OAuth provider.
         default: login.tmprl.cloud
 
+  - name: cloud signup
+    summary: Sign up for Temporal Cloud
+    description: |
+      Sign up for Temporal Cloud from the terminal.
+
+      This command opens your browser to complete sign-up and waits until your
+      account is ready. Once sign-up is complete, run `temporal cloud login` to
+      sign in.
+
+      If you sign up with an email and password, you'll need to verify your
+      email address before your account can be created. Once verified, rerun
+      this command with `--resume` to continue. You'll also be prompted to set
+      up multi-factor authentication.
+
+      Examples:
+
+      ```
+      temporal cloud signup --login-method google --email you@example.com
+      temporal cloud signup --login-method password --email you@example.com --resume
+      ```
+    docs:
+      keywords:
+        - signup
+        - onboarding
+      description-header: Sign up
+      tags:
+        - login
+    options:
+      - name: domain
+        type: string
+        hidden: true
+        description: |
+          Authentication domain for the OAuth provider.
+        default: login.tmprl.cloud
+      - name: audience
+        type: string
+        hidden: true
+        default: https://onboarding.tmprl.cloud
+        description: |
+          OAuth audience parameter for the sign-up token.
+      - name: login-method
+        type: string-enum
+        enum-values: [google, microsoft, password]
+        description: |
+          Login method for your account. If not provided, choose one in the browser.
+      - name: email
+        type: string
+        description: |
+          Email address to prefill in the browser.
+      - name: resume
+        type: bool
+        description: |
+          Resume an incomplete sign-up, e.g. after verifying your email.
+      - name: client-id
+        type: string
+        hidden: true
+        default: Cd2erICRRO9hzuGeoQyqO9iPfiCgCvMZ
+        description: |
+          OAuth client identifier for authentication.
+      - name: redirect-url
+        type: string
+        hidden: true
+        default: http://127.0.0.1:56628/callback
+        description: |
+          Redirect URL for OAuth authentication flow.
+      - name: onboarding-address
+        type: string
+        hidden: true
+        default: onboarding.tmprl.cloud:443
+        description: |
+          host:port of the Temporal Cloud onboarding service.
+      - name: onboarding-insecure
+        type: bool
+        hidden: true
+        description: |
+          Connect to the onboarding service without TLS. For local development only.
+
   # Namespace commands
   - name: cloud namespace
     summary: Manage Temporal Cloud namespaces
